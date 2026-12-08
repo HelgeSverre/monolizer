@@ -35,6 +35,10 @@ ui: configure
 screenshots dest="docs/screenshots": configure
     tools/screenshots.sh {{quote(build_dir)}} {{quote(dest)}}
 
+# macOS: move the editor window between displays and write a PNG after each move (see tools/display_test.sh).
+display-test dest="" positions="400,300;4200,300;400,300;4200,300": configure
+    tools/display_test.sh {{quote(build_dir)}} {{ if dest == "" { "\"$(mktemp -d)\"" } else { quote(dest) } }} {{quote(positions)}}
+
 # Run a strict compiler warning pass over the headers. It writes no file.
 warnings:
     #!/usr/bin/env bash

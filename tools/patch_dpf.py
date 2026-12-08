@@ -17,6 +17,15 @@
      Retina display and a 1x display connected, that call can use the scale
      of the other display. The view then has half the size of its window, and
      the editor shows only one quarter of its picture.
+   - In puglSetWindowSize, give the draw view the size of the wrapper view.
+     The original code calls convertRectFromBacking: on the draw view. Right
+     after the window moves to a display with another scale, that call can
+     still use the old scale. The draw view then has twice or half the size
+     of its window, and the editor shows a quarter of its picture or fills a
+     quarter of its window.
+   - Implement viewDidChangeBackingProperties on PuglOpenGLView and update
+     the OpenGL context there. Without it, the drawable sometimes keeps the
+     pixel size of the old display after a move, with the same two faults.
 3. DistrhoPluginCLAP.cpp: report a new latency only inside activate(). CLAP
    allows clap_host_latency::changed only there. DPF 4238e1c7 calls it from
    deactivate(), from on_main_thread() and from a parameter flush of an
@@ -280,6 +289,20 @@ def patch_mac_views(dpf_root: pathlib.Path) -> None:
         ],
     )
 
+    apply_replacements(
+        mac_m,
+        "// monolizer-mac-resize-size",
+        [
+            (
+                """  const NSRect drawPx = NSMakeRect(0, 0, width, height);
+  const NSRect drawPt = [impl->drawView convertRectFromBacking:drawPx];
+  [impl->drawView setFrameSize:drawPt.size];""",
+                """  // monolizer-mac-resize-size
+  [impl->drawView setFrameSize:frameSizePt];""",
+            ),
+        ],
+    )
+
     mac_gl_m = dpf_root / "dgl/src/pugl-upstream/src/mac_gl.m"
     apply_replacements(
         mac_gl_m,
@@ -294,6 +317,29 @@ def patch_mac_views(dpf_root: pathlib.Path) -> None:
   // monolizer-mac-first-mouse
   (void)event;
   return YES;
+}
+
+- (void)reshape
+{
+  PuglWrapperView* wrapper = (PuglWrapperView*)[self superview];""",
+            ),
+        ],
+    )
+    apply_replacements(
+        mac_gl_m,
+        "// monolizer-mac-gl-backing",
+        [
+            (
+                """- (void)reshape
+{
+  PuglWrapperView* wrapper = (PuglWrapperView*)[self superview];""",
+                """- (void)viewDidChangeBackingProperties
+{
+  // monolizer-mac-gl-backing
+  [super viewDidChangeBackingProperties];
+  [[self openGLContext] update];
+  [self reshape];
+  [self setNeedsDisplay:YES];
 }
 
 - (void)reshape

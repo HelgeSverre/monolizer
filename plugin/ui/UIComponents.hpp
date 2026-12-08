@@ -81,6 +81,14 @@ protected:
     }
 
     void beginLogicalFrame() {
+        // NanoVG fills a path that has several parts with the stencil
+        // buffer and expects it to be zero. After the window moves to a
+        // display with another scale, the buffer is new and holds other
+        // values. The first frame then fills the whole bounding box of such
+        // a path. Clear the buffer for each frame.
+        glStencilMask(0xffffffffu);
+        glClearStencil(0);
+        glClear(GL_STENCIL_BUFFER_BIT);
         save();
         scale(static_cast<float>(getWidth()) / logicalWidth_,
               static_cast<float>(getHeight()) / logicalHeight_);
@@ -334,7 +342,35 @@ protected:
     virtual const char* captureStateName(std::size_t) const { return "ui"; }
     virtual void applyCaptureState(std::size_t) {}
 
+    // Display test (`tools/display_test.sh`): MONOLIZER_UI_MOVE holds window
+    // positions as "x,y;x,y". The editor moves its window to each position
+    // in turn, with a pause between the moves, and prints its size and scale factor.
+    void moveIdle() {
+        if (movePositions_ == nullptr || ++moveTicks_ % 150 != 0)
+            return;
+        int x = 0;
+        int y = 0;
+        int used = 0;
+        if (std::sscanf(movePositions_, "%d,%d%n", &x, &y, &used) != 2) {
+            movePositions_ = nullptr;
+            return;
+        }
+        movePositions_ += used;
+        if (*movePositions_ == ';')
+            ++movePositions_;
+        getWindow().setOffset(x, y);
+        std::printf("move %d,%d\n", x, y);
+        std::fflush(stdout);
+        moveReport_ = 75;
+    }
+
     void captureIdle() {
+        moveIdle();
+        if (moveReport_ > 0 && --moveReport_ == 0) {
+            std::printf("size %ux%u scale %.2f\n", getWidth(), getHeight(),
+                        getScaleFactor());
+            std::fflush(stdout);
+        }
         if (captureDirectory_ == nullptr)
             return;
         // Let the host window reach its final size before the first frame.
@@ -461,6 +497,9 @@ private:
     }
 
     const char* captureDirectory_ = std::getenv("MONOLIZER_UI_CAPTURE_DIR");
+    const char* movePositions_ = std::getenv("MONOLIZER_UI_MOVE");
+    int moveTicks_ = 0;
+    int moveReport_ = 0;
     std::size_t captureState_ = 0;
     int captureIdleTicks_ = 0;
     int captureFrames_ = 0;

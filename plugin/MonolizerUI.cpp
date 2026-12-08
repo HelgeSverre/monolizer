@@ -561,8 +561,13 @@ private:
     void applyScale(const int percent) {
         if (percent == scale_ || capturing())
             return;
+        // The window size is in pixels. The number of pixels for one unit
+        // comes from the current size, because the window can be on a
+        // display with another scale than the one it opened on.
+        const double pixels =
+            static_cast<double>(getWidth()) / (model::kWidth * scale_ / 100.0);
         scale_ = percent;
-        const double factor = getScaleFactor() * percent / 100.0;
+        const double factor = pixels * percent / 100.0;
         setSize(static_cast<uint>(model::kWidth * factor + 0.5),
                 static_cast<uint>(model::kHeight * factor + 0.5));
         repaint();

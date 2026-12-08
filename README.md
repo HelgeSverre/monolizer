@@ -133,6 +133,7 @@ pinned DPF revision.
 | `just warnings` | Strict warning pass (`-Wall -Wextra -Wpedantic -Werror`) over the headers. |
 | `just ui` | Open the standalone editor with a built-in test signal. |
 | `just screenshots` | Regenerate `docs/screenshots/`. |
+| `just display-test` | macOS: move the editor window between displays with different scales and write a PNG after each move. |
 | `just install` | Copy the bundles from `output/` to the macOS plugin folders of the current user. |
 | `just validate` | Validate the LV2 bundle. On macOS, also install the plugin and run `auval`. |
 | `just validate-hosts` | Run `pluginval` at strictness 10 on the VST3 and the Audio Unit, and `clap-validator` on the CLAP bundle. |

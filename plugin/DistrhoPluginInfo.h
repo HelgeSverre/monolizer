@@ -1,0 +1,33 @@
+#ifndef MONOLIZER_DISTRHO_PLUGIN_INFO_H
+#define MONOLIZER_DISTRHO_PLUGIN_INFO_H
+
+#define DISTRHO_PLUGIN_BRAND "Helge Sverre"
+#define DISTRHO_PLUGIN_NAME "Monolizer"
+#define DISTRHO_PLUGIN_URI "https://helgesver.re/plugins/monolizer"
+#define DISTRHO_PLUGIN_CLAP_ID "no.helgesverre.monolizer"
+#define DISTRHO_PLUGIN_CLAP_FEATURES "audio-effect", "utility", "stereo"
+
+#define DISTRHO_PLUGIN_BRAND_ID Hlgs
+#define DISTRHO_PLUGIN_UNIQUE_ID Mnlz
+#define DISTRHO_PLUGIN_AU_TYPE aufx
+#define DISTRHO_PLUGIN_VST3_CATEGORIES "Fx|Tools|Stereo"
+#define DISTRHO_PLUGIN_LV2_CATEGORY "lv2:SpatialPlugin"
+
+#define DISTRHO_PLUGIN_HAS_UI 1
+#define DISTRHO_PLUGIN_IS_RT_SAFE 1
+#define DISTRHO_PLUGIN_NUM_INPUTS 2
+#define DISTRHO_PLUGIN_NUM_OUTPUTS 2
+#define DISTRHO_PLUGIN_WANT_LATENCY 1
+#define DISTRHO_PLUGIN_WANT_PROGRAMS 1
+#define DISTRHO_PLUGIN_WANT_STATE 1
+#define DISTRHO_PLUGIN_WANT_FULL_STATE 1
+// The editor reads the measurements from the plugin instance.
+#define DISTRHO_PLUGIN_WANT_DIRECT_ACCESS 1
+
+#define DISTRHO_UI_DEFAULT_WIDTH 660
+#define DISTRHO_UI_DEFAULT_HEIGHT 722
+#define DISTRHO_UI_FILE_BROWSER 0
+#define DISTRHO_UI_USER_RESIZABLE 0
+#define DISTRHO_UI_USE_NANOVG 1
+
+#endif

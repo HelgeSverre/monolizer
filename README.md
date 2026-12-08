@@ -190,8 +190,15 @@ pinned revision of the
 
 ```
 just build      # the bundles go to output/
-just install    # macOS: copy them to the plugin folders of the current user
+just install    # copy them to the plugin folders of the current user
 ```
+
+The recipes run on macOS, Linux and Windows. On Windows they run in
+PowerShell and build with MinGW-w64 (`gcc`, `g++` and `ninja` on the `PATH`,
+for example from MSYS2), because DPF does not build with Visual Studio. On
+Linux, the editor needs the X11 and OpenGL development packages:
+`libx11-dev libxext-dev libxrandr-dev libxcursor-dev libgl1-mesa-dev
+libdbus-1-dev` on Debian and Ubuntu.
 
 | Command | Purpose |
 | --- | --- |
@@ -199,17 +206,29 @@ just install    # macOS: copy them to the plugin folders of the current user
 | `just test` | Build and run all tests. |
 | `just warnings` | A strict warning pass (`-Wall -Wextra -Wpedantic -Werror`) over the headers. |
 | `just ui` | Open the standalone editor. It plays a built-in test signal. |
-| `just screenshots` | Write the pictures in `docs/screenshots/` again. |
+| `just screenshots` | macOS and Linux: write the pictures in `docs/screenshots/` again. |
 | `just display-test` | macOS: move the editor window between displays with different scales and write a PNG after each move. |
-| `just install` | macOS: copy the bundles from `output/` to the plugin folders of the current user. |
-| `just validate` | Validate the LV2 bundle. On macOS, also install the plugin and run `auval`. |
-| `just validate-hosts` | Run `pluginval` at strictness 10 on the VST3 and the Audio Unit, and `clap-validator` on the CLAP bundle. |
+| `just install` | Copy the bundles from `output/` to the plugin folders of the current user (table below). |
+| `just validate` | macOS and Linux: validate the LV2 bundle. On macOS, also install the plugin and run `auval`. |
+| `just validate-hosts` | macOS and Linux: run `pluginval` at strictness 10 on the VST3 and the Audio Unit, and `clap-validator` on the CLAP bundle. |
 | `just sign "<identity>"` | macOS: sign the bundles in `output/` with a Developer ID identity and the hardened runtime. |
 | `just notarize <profile>` | macOS: send the signed bundles to the Apple notary service and staple the tickets. Create the profile once with `xcrun notarytool store-credentials <profile>`. |
 | `just clean` | Delete `build/` and `output/`. |
 
-`MONOLIZER_BUILD_DIR`, `MONOLIZER_OUTPUT_DIR`, and `MONOLIZER_BUILD_TYPE`
-change the defaults.
+`just --list` shows only the recipes for the system it runs on.
+
+`just install` needs no administrator rights. It copies to these folders:
+
+| System | VST3 | CLAP | LV2 | Audio Unit |
+| --- | --- | --- | --- | --- |
+| macOS | `~/Library/Audio/Plug-Ins/VST3` | `~/Library/Audio/Plug-Ins/CLAP` | `~/Library/Audio/Plug-Ins/LV2` | `~/Library/Audio/Plug-Ins/Components` |
+| Linux | `~/.vst3` | `~/.clap` | `~/.lv2` | |
+| Windows | `%LOCALAPPDATA%\Programs\Common\VST3` | `%LOCALAPPDATA%\Programs\Common\CLAP` | `%APPDATA%\LV2` | |
+
+The environment variables `MONOLIZER_BUILD_DIR`, `MONOLIZER_OUTPUT_DIR`, and
+`MONOLIZER_BUILD_TYPE` change the defaults. `MONOLIZER_CMAKE_FLAGS` adds
+CMake arguments to the configure step, for example
+`-DMONOLIZER_BUILD_STANDALONE=OFF` on a machine without an audio backend.
 
 ## Layout
 

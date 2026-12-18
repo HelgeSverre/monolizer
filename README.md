@@ -1,22 +1,21 @@
 # Monolizer
 
-[![build](https://github.com/HelgeSverre/monolizer/actions/workflows/build.yml/badge.svg)](https://github.com/HelgeSverre/monolizer/actions/workflows/build.yml)
-![version 0.4.0](https://img.shields.io/badge/version-0.4.0-informational)
+[![Build](https://github.com/HelgeSverre/monolizer/actions/workflows/build.yml/badge.svg)](https://github.com/HelgeSverre/monolizer/actions/workflows/build.yml)
 ![VST3](https://img.shields.io/badge/VST3-supported-success)
 ![CLAP](https://img.shields.io/badge/CLAP-supported-success)
 ![LV2](https://img.shields.io/badge/LV2-supported-success)
 ![Audio Unit](https://img.shields.io/badge/Audio%20Unit-supported-success)
-[![licence MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
+[![Licence MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
-**Makes the low end of a stereo signal mono.**
+**Make the low end mono while keeping the stereo image above the crossover.**
 
-A bass that is different in the left and right channel loses level on a mono
-system, and it causes problems when a record is cut to vinyl. Monolizer removes that difference
-below a frequency that you choose. Above that frequency the stereo image
-stays as it was. The editor shows the stereo width of the input and of the
-output while the signal plays.
+If a wide bass loses level in mono, listen to the difference between the
+channels and choose how much to remove. The editor shows the stereo width
+before and after processing.
 
-![The Monolizer editor](docs/screenshots/monolizer.png)
+[Install](#install) · [Quick start](#quick-start) · [Controls](#controls) · [Build](#build) · [References](#references)
+
+[![Monolizer showing the crossover and stereo width by frequency](docs/screenshots/monolizer.png)](docs/screenshots/monolizer.png)
 
 ## What it does
 
@@ -43,10 +42,28 @@ output while the signal plays.
 | LV2 | `Monolizer.lv2` |
 | Audio Unit (macOS) | `Monolizer.component` |
 
-The plugin has two inputs and two outputs. It is developed and tested on
-macOS. The build also has Linux and Windows targets.
+Monolizer accepts stereo audio and returns stereo audio. Development and
+testing take place on macOS. The build also targets Linux and Windows.
 
-There is no installer yet. Build the plugin from source: see [Build](#build).
+## Install
+
+[Build from source](#build) or download and extract an archive from a successful [Actions run](https://github.com/HelgeSverre/monolizer/actions/workflows/build.yml) while its artifacts are available.
+
+Copy the entire bundle for your format into the matching folder. From a source checkout, `just install` builds and copies the bundles for your user account.
+
+| System | VST3 | CLAP | LV2 | Audio Unit |
+| --- | --- | --- | --- | --- |
+| macOS | `~/Library/Audio/Plug-Ins/VST3` | `~/Library/Audio/Plug-Ins/CLAP` | `~/Library/Audio/Plug-Ins/LV2` | `~/Library/Audio/Plug-Ins/Components` |
+| Linux | `~/.vst3` | `~/.clap` | `~/.lv2` | — |
+| Windows | `%LOCALAPPDATA%\Programs\Common\VST3` | `%LOCALAPPDATA%\Programs\Common\CLAP` | `%APPDATA%\LV2` | — |
+
+Rescan plugins in your DAW and look for **Monolizer** under audio effects.
+
+## Quick start
+
+1. Insert **Monolizer** on a stereo loop with a wide bass. Start with the **Default** program.
+2. Set **LISTEN** to **Removed** and sweep **FREQ**. You hear the stereo difference below the crossover. A bass that is already mono produces little or no sound here.
+3. Switch **LISTEN** back to **Output**. Reduce **MIX** to restore some of the width and compare the result with bypass.
 
 ## Controls
 
@@ -94,7 +111,7 @@ editor. A host shows it in its own parameter list.
 
 The marks around a knob show the two ends of its range and its default value.
 
-## The visualizer
+### The visualizer
 
 The frequency axis runs from 20 Hz at the left to 5 kHz at the right.
 
@@ -113,16 +130,150 @@ The measurements need a host that runs the editor in the same process as the
 plugin. Most hosts do. In another host the editor works, but it shows no
 measurements.
 
-More pictures:
+Compare these settings in the editor.
 [MIX at 60 %](docs/screenshots/monolizer-partial.png),
 [KNEE at 1 with LISTEN set to Removed](docs/screenshots/monolizer-soft-knee.png),
 [the options in use](docs/screenshots/monolizer-options.png).
 
+See [all parameters](#parameters-and-automation) and the [factory programs](#presets-and-state).
+
 ## How it works
+
+```text
+Left and right → mid and side → low and high bands → trim gain and width → stereo
+```
+
+**MIX** reduces the low side signal. **LOW GAIN** adjusts the low end and
+**HIGH WIDTH** scales the high side signal. **Minimum** adds no latency.
+**Linear** preserves phase and adds delay. See the [DSP reference](#dsp) for
+the equations and sample counts.
+
+### Repository layout
+
+<details>
+<summary>Source files and session compatibility</summary>
+
+| Path | Content |
+| --- | --- |
+| `dsp/` | The split filter, the linear-phase filter, and the analyzer. Header-only. |
+| `plugin/` | The plugin (`MonolizerPlugin.cpp`), the processor (`MonolizerDSP.hpp`), parameters and programs (`Parameters.hpp`), the measurements that the editor reads (`MonolizerShared.hpp`), the editor (`MonolizerUI.cpp`), its layout (`MonolizerUIModel.hpp`), and the visualizer data (`MonolizerUIDisplay.hpp`). |
+| `plugin/ui/` | Editor components: drawing, screenshot capture, drag, scroll. |
+| `tests/` | One test program for each area. |
+| `tools/` | The DPF patches (`patch_dpf.py`), `screenshots.sh`, `display_test.sh`, and the LV2 vocabulary for validation. |
+| `assets/ui/runtime/` | The fonts that the plugin contains. |
+
+Parameter IDs and ranges are a contract with host sessions. Do not rename,
+reorder, or remove an entry of `ParameterId` in `plugin/Parameters.hpp`. Add
+new parameters at the end. The same holds for the programs in `kPrograms`:
+hosts store the program number.
+
+| File | Content |
+| --- | --- |
+| `dsp/width_filter.h` | The minimum-phase split and the response functions. |
+| `dsp/linear_phase.h` | The FFT, the FIR design, and the convolver. |
+| `dsp/analyzer.h` | The band measurements and the correlation. |
+| `plugin/MonolizerDSP.hpp` | The processor. |
+
+</details>
+
+## Build
+
+You need CMake 3.15 or later, Ninja, a C++17 compiler, Python 3, and
+[`just`](https://github.com/casey/just). The first configure downloads a
+pinned revision of the
+[DISTRHO Plugin Framework](https://github.com/DISTRHO/DPF) (DPF).
+
+```sh
+just build
+just test
+```
+
+The bundles go to `output/`. Run `just install` to copy them to the [plugin folders](#install)
+or `just ui` to open the standalone editor with a built-in test signal.
+
+The recipes run on macOS, Linux and Windows. On Windows they run in
+PowerShell and build with MinGW-w64 (`gcc`, `g++` and `ninja` on the `PATH`,
+for example from MSYS2), because DPF does not build with Visual Studio. On
+Linux, the editor needs the X11 and OpenGL development packages:
+`libx11-dev libxext-dev libxrandr-dev libxcursor-dev libgl1-mesa-dev
+libdbus-1-dev` on Debian and Ubuntu.
+
+<details>
+<summary>Commands, validation and build options</summary>
+
+| Command | Purpose |
+| --- | --- |
+| `just build` | Configure and build everything. Copies the plugin bundles to `output/`. |
+| `just test` | Build and run all tests. |
+| `just warnings` | A strict warning pass (`-Wall -Wextra -Wpedantic -Werror`) over the headers. |
+| `just ui` | Open the standalone editor. It plays a built-in test signal. |
+| `just screenshots` | macOS and Linux: write the pictures in `docs/screenshots/` again. |
+| `just display-test` | macOS: move the editor window between displays with different scales and write a PNG after each move. |
+| `just install` | Copy the bundles from `output/` to the plugin folders of the current user (see [Install](#install)). |
+| `just validate` | macOS and Linux: validate the LV2 bundle. On macOS, also install the plugin and run `auval`. |
+| `just validate-hosts` | macOS and Linux: run `pluginval` at strictness 10 on the VST3 and the Audio Unit, and `clap-validator` on the CLAP bundle. |
+| `just sign "<identity>"` | macOS: sign the bundles in `output/` with a Developer ID identity and the hardened runtime. |
+| `just notarize <profile>` | macOS: send the signed bundles to the Apple notary service and staple the tickets. Create the profile once with `xcrun notarytool store-credentials <profile>`. |
+| `just clean` | Delete `build/` and `output/`. |
+
+The environment variables `MONOLIZER_BUILD_DIR`, `MONOLIZER_OUTPUT_DIR`, and
+`MONOLIZER_BUILD_TYPE` change the defaults. `MONOLIZER_CMAKE_FLAGS` adds
+CMake arguments to the configure step, for example
+`-DMONOLIZER_BUILD_STANDALONE=OFF` on a machine without an audio backend.
+
+</details>
+
+## References
+
+[Parameters and automation](#parameters-and-automation) · [MIDI](#midi) · [Presets and state](#presets-and-state) · [DSP](#dsp) · [Sources](#sources)
+
+### Parameters and automation
+
+The host calls **MIX** *Mono* and **LISTEN** *Monitor*. The host can automate
+all parameters except Monitor and Phase. The parameter ID is the zero-based
+index. The key is the parameter symbol.
+
+<details>
+<summary>All 11 parameters</summary>
+
+| ID | Parameter | Key | Range or values | Default | Automation |
+| ---: | --- | --- | --- | --- | --- |
+| 0 | Frequency | `frequency` | 20 to 1,000 Hz | 120 Hz | Yes |
+| 1 | Knee | `knee` | 0 to 1 | 0.5 | Yes |
+| 2 | Mono | `mono` | 0 to 100% | 100% | Yes |
+| 3 | Monitor | `monitor` | Output, Removed | Output | No |
+| 4 | Output Gain | `gain` | −24 to +24 dB | 0 dB | Yes |
+| 5 | Bypass | `dpf_bypass` | Off, On | Off | Yes |
+| 6 | Source | `source` | Sum, Left, Right | Sum | Yes |
+| 7 | Low Gain | `low_gain` | −12 to +12 dB | 0 dB | Yes |
+| 8 | High Width | `high_width` | 0 to 200% | 100% | Yes |
+| 9 | Auto Frequency | `auto_frequency` | Off, On | Off | Yes |
+| 10 | Phase | `phase` | Minimum, Linear | Minimum | No |
+
+</details>
+
+### MIDI
+
+Monolizer has no MIDI input or output. Use host automation for parameter changes.
+
+### Presets and state
+
+The program button cycles through the factory bank. Loading a program leaves
+bypass unchanged. The host stores the editor size with the session.
+
+| Program | Frequency | Knee | Phase |
+| --- | --- | --- | --- |
+| Default | 120 Hz | 0.5 | Minimum |
+| Kick and Bass | 100 Hz | 0.3 | Minimum |
+| Vinyl Safe | 300 Hz | 0.6 | Minimum |
+| Club Master | 150 Hz | 0.15 | Linear |
+| Follow the Bass | Auto, starting at 120 Hz | 0.4 | Minimum |
+
+### DSP
 
 The plugin converts left and right to mid, `(L + R) / 2`, and side,
 `(L - R) / 2`. It splits each into a low part and a high part and builds the
-output from the parts:
+output from the parts.
 
 ```
 mid  = mid high + Low Gain * (mid low + source * Mono * side low)
@@ -131,7 +282,10 @@ side = High Width * side high + Low Gain * (1 - Mono) * side low
 
 `source` is 0 for Sum, +1 for Left and -1 for Right. Mono is the MIX knob.
 
-### Minimum phase
+<details>
+<summary>Filter modes, knee, latency and measurements</summary>
+
+#### Minimum phase
 
 The split is a chain of four filter stages. Each stage has a corner
 frequency. It splits its input into a low band and a high band that add up to
@@ -143,7 +297,7 @@ a first-order allpass filter.
 - With MIX at 0 % the plugin is an allpass filter. It changes no level, but
   the output is not identical to the input.
 
-### Linear phase
+#### Linear phase
 
 The low part comes from a symmetric FIR filter with the same frequency
 response.
@@ -160,96 +314,33 @@ response.
   A fast change of the crossover frequency can make a faint step in this
   mode.
 
-### Knee
+#### Knee
 
 KNEE sets the distance between the four corner frequencies. At 0 they are
 equal, and the share of the high part falls by 48 dB per octave far below the
 crossover frequency. At 1 they cover four octaves.
 
-### Measurements
+#### Measurements
 
 Sixteen bandpass filters, each half an octave wide, measure the mid and side
 signals of the input and the output. They run only while an editor is open or
 AUTO FREQ is on.
 
-### Source files
+</details>
 
-| File | Content |
+### Sources
+
+| Source | What it documents |
 | --- | --- |
-| `dsp/width_filter.h` | The minimum-phase split and the response functions. |
-| `dsp/linear_phase.h` | The FFT, the FIR design, and the convolver. |
-| `dsp/analyzer.h` | The band measurements and the correlation. |
-| `plugin/MonolizerDSP.hpp` | The processor. |
+| [Parameters and factory programs](plugin/Parameters.hpp) | Names, symbols, ranges, automation flags and initial values. |
+| [Minimum-phase split](dsp/width_filter.h) and [linear-phase filter](dsp/linear_phase.h) | Crossover response, frequency spread and convolution. |
+| [Analyzer](dsp/analyzer.h) | Band widths and low-end correlation. |
+| [Processor](plugin/MonolizerDSP.hpp) | Signal routing and automatic frequency selection. |
 
-## Build
-
-You need CMake 3.15 or later, Ninja, a C++17 compiler, Python 3, and
-[`just`](https://github.com/casey/just). The first configure downloads a
-pinned revision of the
-[DISTRHO Plugin Framework](https://github.com/DISTRHO/DPF) (DPF).
-
-```
-just build      # the bundles go to output/
-just install    # copy them to the plugin folders of the current user
-```
-
-The recipes run on macOS, Linux and Windows. On Windows they run in
-PowerShell and build with MinGW-w64 (`gcc`, `g++` and `ninja` on the `PATH`,
-for example from MSYS2), because DPF does not build with Visual Studio. On
-Linux, the editor needs the X11 and OpenGL development packages:
-`libx11-dev libxext-dev libxrandr-dev libxcursor-dev libgl1-mesa-dev
-libdbus-1-dev` on Debian and Ubuntu.
-
-| Command | Purpose |
-| --- | --- |
-| `just build` | Configure and build everything. Copies the plugin bundles to `output/`. |
-| `just test` | Build and run all tests. |
-| `just warnings` | A strict warning pass (`-Wall -Wextra -Wpedantic -Werror`) over the headers. |
-| `just ui` | Open the standalone editor. It plays a built-in test signal. |
-| `just screenshots` | macOS and Linux: write the pictures in `docs/screenshots/` again. |
-| `just display-test` | macOS: move the editor window between displays with different scales and write a PNG after each move. |
-| `just install` | Copy the bundles from `output/` to the plugin folders of the current user (table below). |
-| `just validate` | macOS and Linux: validate the LV2 bundle. On macOS, also install the plugin and run `auval`. |
-| `just validate-hosts` | macOS and Linux: run `pluginval` at strictness 10 on the VST3 and the Audio Unit, and `clap-validator` on the CLAP bundle. |
-| `just sign "<identity>"` | macOS: sign the bundles in `output/` with a Developer ID identity and the hardened runtime. |
-| `just notarize <profile>` | macOS: send the signed bundles to the Apple notary service and staple the tickets. Create the profile once with `xcrun notarytool store-credentials <profile>`. |
-| `just clean` | Delete `build/` and `output/`. |
-
-`just --list` shows only the recipes for the system it runs on.
-
-`just install` needs no administrator rights. It copies to these folders:
-
-| System | VST3 | CLAP | LV2 | Audio Unit |
-| --- | --- | --- | --- | --- |
-| macOS | `~/Library/Audio/Plug-Ins/VST3` | `~/Library/Audio/Plug-Ins/CLAP` | `~/Library/Audio/Plug-Ins/LV2` | `~/Library/Audio/Plug-Ins/Components` |
-| Linux | `~/.vst3` | `~/.clap` | `~/.lv2` | |
-| Windows | `%LOCALAPPDATA%\Programs\Common\VST3` | `%LOCALAPPDATA%\Programs\Common\CLAP` | `%APPDATA%\LV2` | |
-
-The environment variables `MONOLIZER_BUILD_DIR`, `MONOLIZER_OUTPUT_DIR`, and
-`MONOLIZER_BUILD_TYPE` change the defaults. `MONOLIZER_CMAKE_FLAGS` adds
-CMake arguments to the configure step, for example
-`-DMONOLIZER_BUILD_STANDALONE=OFF` on a machine without an audio backend.
-
-## Layout
-
-| Path | Content |
-| --- | --- |
-| `dsp/` | The split filter, the linear-phase filter, and the analyzer. Header-only. |
-| `plugin/` | The plugin (`MonolizerPlugin.cpp`), the processor (`MonolizerDSP.hpp`), parameters and programs (`Parameters.hpp`), the measurements that the editor reads (`MonolizerShared.hpp`), the editor (`MonolizerUI.cpp`), its layout (`MonolizerUIModel.hpp`), and the visualizer data (`MonolizerUIDisplay.hpp`). |
-| `plugin/ui/` | Editor components: drawing, screenshot capture, drag, scroll. |
-| `tests/` | One test program for each area. |
-| `tools/` | The DPF patches (`patch_dpf.py`), `screenshots.sh`, `display_test.sh`, and the LV2 vocabulary for validation. |
-| `assets/ui/runtime/` | The fonts that the plugin contains. |
-
-Parameter IDs and ranges are a contract with host sessions. Do not rename,
-reorder, or remove an entry of `ParameterId` in `plugin/Parameters.hpp`. Add
-new parameters at the end. The same holds for the programs in `kPrograms`:
-hosts store the program number.
-
-## Licence
+## Licence and credits
 
 [MIT](LICENSE).
 
 The plugin contains the Inter font, which has the SIL Open Font License (see
-`assets/ui/ui-font-OFL.txt`). It is built with DPF, which has the ISC
+[font licence](assets/ui/ui-font-OFL.txt)). It is built with DPF, which has the ISC
 licence.
